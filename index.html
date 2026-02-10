@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo da Energia - Versão Final com Ranking</title>
+    <style>
+        :root {
+            --primary: #f1c40f;
+            --dark-bg: #1a1a1a;
+            --card-bg: #2d3436;
+            --text: #dfe6e9;
+            --correct: #27ae60;
+            --wrong: #d63031;
+        }
+
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: var(--dark-bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        #quiz-container {
+            background: var(--card-bg);
+            padding: 30px;
+            border: 2px solid var(--primary);
+            border-radius: 8px;
+            width: 90%;
+            max-width: 700px;
+            box-shadow: 0 0 20px rgba(241, 196, 15, 0.2);
+        }
+
+        .header {
+            text-align: center;
+            border-bottom: 2px solid var(--primary);
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+        }
+
+        .question-text {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            line-height: 1.4;
+        }
+
+        .options-grid {
+            display: grid;
+            gap: 12px;
+        }
+
+        button {
+            background: transparent;
+            color: var(--text);
+            border: 1px solid var(--text);
+            padding: 12px;
+            text-align: left;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.2s;
+        }
+
+        button:hover:not(:disabled) {
+            background: var(--primary);
+            color: #000;
+            border-color: var(--primary);
+        }
+
+        button:disabled { opacity: 0.7; cursor: default; }
+
+        .correct-ans { background: var(--correct) !important; color: white !important; border-color: var(--correct) !important; }
+        .wrong-ans { background: var(--wrong) !important; color: white !important; border-color: var(--wrong) !important; }
+
+        #status {
+            margin-top: 20px;
+            font-weight: bold;
+            text-align: center;
+            min-height: 24px;
+        }
+
+        .hidden { display: none; }
+        
+        #progress { color: var(--primary); margin-bottom: 10px; }
+
+        /* Estilos do Ranking */
+        .ranking-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 0.9rem;
+        }
+        .ranking-table th, .ranking-table td {
+            border: 1px solid var(--primary);
+            padding: 8px;
+            text-align: left;
+        }
+        .ranking-table th { background: rgba(241, 196, 15, 0.1); }
+
+        input[type="text"] {
+            background: #1a1a1a;
+            border: 1px solid var(--primary);
+            color: white;
+            padding: 10px;
+            width: 80%;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="quiz-container">
+    <div id="start-screen">
+        <div class="header">
+            <h1>=======================<br>JOGO DA ENERGIA (QUIZ)<br>=======================</h1>
+        </div>
+        <p>Responda a 10 perguntas sobre consumo consciente.</p>
+        <button onclick="iniciarJogo()" style="width: 100%; text-align: center;">Pressione para começar...</button>
+    </div>
+
+    <div id="game-screen" class="hidden">
+        <div id="progress"></div>
+        <div class="question-text" id="enunciado"></div>
+        <div class="options-grid" id="options">
+            <button onclick="verificarResposta('A')" id="btnA"></button>
+            <button onclick="verificarResposta('B')" id="btnB"></button>
+            <button onclick="verificarResposta('C')" id="btnC"></button>
+            <button onclick="verificarResposta('D')" id="btnD"></button>
+        </div>
+        <div id="status"></div>
+    </div>
+
+    <div id="save-screen" class="hidden">
+        <div class="header"><h1>RESULTADO FINAL</h1></div>
+        <p id="final-score-info"></p>
+        <p>Deseja salvar seu resultado no ranking?</p>
+        <input type="text" id="playerName" placeholder="Digite seu nome...">
+        <button onclick="salvarNoRanking()" style="width: 100%; text-align: center;">Salvar e Ver Ranking</button>
+        <button onclick="location.reload()" style="width: 100%; text-align: center; margin-top: 10px; border-color: gray;">Sair sem Salvar</button>
+    </div>
+
+    <div id="ranking-screen" class="hidden">
+        <div class="header"><h1>TOP 10 - RANKING</h1></div>
+        <table class="ranking-table" id="rankingTable">
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Jogador</th>
+                    <th>Pontos</th>
+                    <th>Nível</th>
+                </tr>
+            </thead>
+            <tbody id="rankingBody"></tbody>
+        </table>
+        <button onclick="location.reload()" style="width: 100%; text-align: center; margin-top: 20px;">Jogar Novamente</button>
+    </div>
+</div>
+
+<script>
+    const bancoOriginal = [
+        { enunciado: "Qual lampada e mais economica?", opcaoA: "Incandescente", opcaoB: "Fluorescente", opcaoC: "LED", opcaoD: "Halogena", respostaCorreta: "C" },
+        { enunciado: "O que significa a sigla PCH?", opcaoA: "Pequena Central Hidreletrica", opcaoB: "Potencia Central Hoje", opcaoC: "Posto de Carga Hidrica", opcaoD: "Pilha Comum Hibrida", respostaCorreta: "A" },
+        { enunciado: "Fonte renovavel:", opcaoA: "Carvao", opcaoB: "Gas Natural", opcaoC: "Energia Solar", opcaoD: "Petroleo", respostaCorreta: "C" },
+        { enunciado: "Horario de Pico e:", opcaoA: "Menor consumo", opcaoB: "Energia barata", opcaoC: "manutencao", opcaoD: "Maior consumo na rede", respostaCorreta: "D" },
+        { enunciado: "Chuveiro eletrico consome:", opcaoA: "Pouco", opcaoB: "Muito", opcaoC: "Nada", opcaoD: "Gera energia", respostaCorreta: "B" },
+        { enunciado: "Qual destas fontes e considerada renovavel?", opcaoA: "Carvao Mineral", opcaoB: "Gas Natural", opcaoC: "Energia Solar", opcaoD: "Petroleo", respostaCorreta: "C" },
+        { enunciado: "O que e o 'Horario de Pico' no consumo de energia?", opcaoA: "Horario de menor consumo", opcaoB: "Horario onde a energia e mais barata", opcaoC: "Horario de maior consumo na rede", opcaoD: "Horario de manutencao", respostaCorreta: "C" },
+        { enunciado: "Qual destes aparelhos costuma consumir mais energia em uma residencia?", opcaoA: "Carregador de celular", opcaoB: "Chuveiro eletrico", opcaoC: "Roteador Wi-Fi", opcaoD: "Lampada LED", respostaCorreta: "B" },
+        { enunciado: "A energia eolica e gerada a partir de:", opcaoA: "agua", opcaoB: "Sol", opcaoC: "Vento", opcaoD: "Calor da Terra", respostaCorreta: "C" },
+        { enunciado: "O selo Procel indica:", opcaoA: "O preco do produto", opcaoB: "A eficiencia energetica", opcaoC: "A validade do produto", opcaoD: "A voltagem do produto", respostaCorreta: "B" },
+        { enunciado: "Desligar o monitor do PC quando nao estiver usando ajuda a:", opcaoA: "Aumentar a conta", opcaoB: "Economizar energia", opcaoC: "Queimar o aparelho", opcaoD: "Nada", respostaCorreta: "B" },
+        { enunciado: "O que e um 'Gato' na rede eletrica?", opcaoA: "Um animal no poste", opcaoB: "Uma ligacao clandestina e perigosa", opcaoC: "Um tipo de fusivel", opcaoD: "Um transformador", respostaCorreta: "B" },
+        { enunciado: "A energia solar fotovoltaica converte luz do sol em:", opcaoA: "Calor", opcaoB: "Eletricidade", opcaoC: "Vento", opcaoD: "Biomassa", respostaCorreta: "B" },
+        { enunciado: "Qual a cor da bandeira tarifaria mais cara?", opcaoA: "Verde", opcaoB: "Amarela", opcaoC: "Vermelha", opcaoD: "Azul", respostaCorreta: "C" },
+        { enunciado: "Para economizar no ar-condicionado, devemos:", opcaoA: "Deixar portas abertas", opcaoB: "Limpar os filtros regularmente", opcaoC: "Usar na temperatura minima (17C)", opcaoD: "Ligar e desligar a cada 5 min", respostaCorreta: "B" },
+        { enunciado: "O que e biogas?", opcaoA: "Gas de cozinha comum", opcaoB: "Gas gerado pela decomposicao de materia organica", opcaoC: "Gas nobre", opcaoD: "Gas industrial", respostaCorreta: "B" },
+        { enunciado: "A borracha e um material:", opcaoA: "Condutor", opcaoB: "Isolante", opcaoC: "Semicondutor", opcaoD: "Gerador", respostaCorreta: "B" },
+        { enunciado: "O cobre e muito usado em fios porque e:", opcaoA: "Um bom isolante", opcaoB: "Um bom condutor", opcaoC: "Muito barato", opcaoD: "Transparente", respostaCorreta: "B" },
+        { enunciado: "O que significa kwh na conta de luz?", opcaoA: "Quilo-watt-hora", opcaoB: "Kilometros por hora", opcaoC: "Kelvin watt hoje", opcaoD: "Kilo water hidra", respostaCorreta: "A" },
+        { enunciado: "Qual a principal fonte da matriz eletrica brasileira?", opcaoA: "Solar", opcaoB: "Eolica", opcaoC: "Hidreletrica", opcaoD: "Nuclear", respostaCorreta: "C" },
+        { enunciado: "Banhos demorados no chuveiro eletrico:", opcaoA: "Economizam agua", opcaoB: "Aumentam muito o consumo de energia", opcaoC: "Nao afetam a conta", opcaoD: "Resfriam a rede", respostaCorreta: "B" },
+        { enunciado: "O que fazer ao trocar uma lampada?", opcaoA: "Estar descalco", opcaoB: "Desligar o interruptor/disjuntor", opcaoC: "Estar com as maos molhadas", opcaoD: "Usar ferramentas de metal", respostaCorreta: "B" },
+        { enunciado: "Energia geotermica vem de onde?", opcaoA: "Das mares", opcaoB: "Do calor interno da Terra", opcaoC: "Das chuvas", opcaoD: "Das plantas", respostaCorreta: "B" },
+        { enunciado: "Qual destes nao e uma fonte renovavel?", opcaoA: "Biomassa", opcaoB: "Ondas", opcaoC: "Diesel", opcaoD: "Geotermica", respostaCorreta: "C" },
+        { enunciado: "Acumular roupas para passar de uma so vez:", opcaoA: "Gasta mais energia", opcaoB: "Economiza energia", opcaoC: "Estraga o ferro", opcaoD: "Nao faz diferenca", respostaCorreta: "B" },
+        { enunciado: "A geladeira deve ficar:", opcaoA: "Ao lado do fogao", opcaoB: "Longe de fontes de calor", opcaoC: "Pegando sol direto", opcaoD: "Encostada na parede sem ventilacao", respostaCorreta: "B" },
+        { enunciado: "O que e eficiencia energetica?", opcaoA: "Usar mais energia para fazer o mesmo", opcaoB: "Usar menos energia para o mesmo resultado", opcaoC: "Nao usar energia", opcaoD: "Gerar energia propria", respostaCorreta: "B" },
+        { enunciado: "As pilhas e baterias devem ser descartadas:", opcaoA: "No lixo comum", opcaoB: "No vaso sanitario", opcaoC: "Em pontos de coleta especificos", opcaoD: "Queimadas no quintal", respostaCorreta: "C" },
+        { enunciado: "O fio terra serve para:", opcaoA: "Aumentar a conta", opcaoB: "Protecao contra choques eletricos", opcaoC: "Melhorar o sinal de Wi-Fi", opcaoD: "Nada", respostaCorreta: "B" },
+        { enunciado: "Tensao eletrica e medida em:", opcaoA: "Volts", opcaoB: "Watts", opcaoC: "Amperes", opcaoD: "Hertz", respostaCorreta: "A" },
+        { enunciado: "Corrente eletrica e medida em:", opcaoA: "Volts", opcaoB: "Watts", opcaoC: "Amperes", opcaoD: "Hertz", respostaCorreta: "C" },
+        { enunciado: "Secar roupas atras da geladeira:", opcaoA: "e recomendado", opcaoB: "Aumenta o consumo e forca o motor", opcaoC: "Resfria a geladeira", opcaoD: "e inofensivo", respostaCorreta: "B" },
+        { enunciado: "O 'Stand-by' (luzinha vermelha da TV):", opcaoA: "Nao gasta nada", opcaoB: "Gasta energia", opcaoC: "Gera energia", opcaoD: "Protege a TV", respostaCorreta: "B" },
+        { enunciado: "Energia maremotriz vem:", opcaoA: "Dos mares e oceanos", opcaoB: "Dos rios", opcaoC: "Do vento", opcaoD: "Do sol", respostaCorreta: "A" },
+        { enunciado: "Paineis solares funcionam em dias nublados?", opcaoA: "Nao, param totalmente", opcaoB: "Sim, mas com eficiencia reduzida", opcaoC: "Sim, com eficiencia maxima", opcaoD: "Explodem", respostaCorreta: "B" },
+        { enunciado: "Qual pais e referencia mundial em energia eolica?", opcaoA: "Dinamarca", opcaoB: "Catar", opcaoC: "Egito", opcaoD: "Peru", respostaCorreta: "A" },
+        { enunciado: "Um curto-circuito pode causar:", opcaoA: "Incendios", opcaoB: "Economia", opcaoC: "Resfriamento", opcaoD: "Melhora na rede", respostaCorreta: "A" },
+        { enunciado: "Tomadas derretidas indicam:", opcaoA: "Uso correto", opcaoB: "Sobrecarga na rede", opcaoC: "Frio excessivo", opcaoD: "Boa qualidade", respostaCorreta: "B" },
+        { enunciado: "Para pintar o quarto, cores claras ajudam a:", opcaoA: "Esquentar o ambiente", opcaoB: "Aproveitar melhor a luz natural/artificial", opcaoC: "Gastar mais luz", opcaoD: "Escurecer", respostaCorreta: "B" },
+        { enunciado: "O que e um disjuntor?", opcaoA: "Um gerador", opcaoB: "Um dispositivo de seguranca", opcaoC: "Uma lampada", opcaoD: "Um tipo de fio", respostaCorreta: "B" },
+        { enunciado: "Qual e o horario aproximado de pico?", opcaoA: "08:00 as 10:00", opcaoB: "18:00 as 21:00", opcaoC: "02:00 as 04:00", opcaoD: "12:00 as 13:00", respostaCorreta: "B" },
+        { enunciado: "A borracha da porta da geladeira estragada:", opcaoA: "Nao afeta nada", opcaoB: "Deixa o ar frio escapar e gasta mais", opcaoC: "Melhora a refrigeracao", opcaoD: "Protege os alimentos", respostaCorreta: "B" },
+        { enunciado: "Energia nuclear e considerada limpa na emissao de CO2?", opcaoA: "Sim, baixa emissao", opcaoB: "Nao, emite muito CO2", opcaoC: "e igual ao carvao", opcaoD: "Nao existe energia nuclear", respostaCorreta: "A" },
+        { enunciado: "Carros eletricos ajudam a:", opcaoA: "Poluir mais o ar", opcaoB: "Reduzir emissao de gases locais", opcaoC: "Aumentar o ruido nas cidades", opcaoD: "Gastar gasolina", respostaCorreta: "B" },
+        { enunciado: "O vidro e um:", opcaoA: "Bom condutor", opcaoB: "Mau condutor (isolante)", opcaoC: "Gerador", opcaoD: "Semicondutor", respostaCorreta: "B" },
+        { enunciado: "Qual o perigo de soltar pipa perto da rede eletrica?", opcaoA: "Choque eletrico fatal", opcaoB: "A pipa voar muito alto", opcaoC: "Cortar o vento", opcaoD: "Nenhum", respostaCorreta: "A" },
+        { enunciado: "Em dias de tempestade com raios, deve-se:", opcaoA: "Ficar em campo aberto", opcaoB: "Tomar banho de chuveiro eletrico", opcaoC: "Retirar aparelhos da tomada", opcaoD: "Subir em arvores", respostaCorreta: "C" },
+        { enunciado: "Uma extensao (benjamim) com muitos aparelhos pode:", opcaoA: "Economizar espaco", opcaoB: "Causar sobrecarga e incendio", opcaoC: "Melhorar a energia", opcaoD: "Filtrar a energia", respostaCorreta: "B" },
+        { enunciado: "O Brasil possui usinas nucleares?", opcaoA: "Nao", opcaoB: "Sim (Angra 1 e 2)", opcaoC: "Sim, em todos os estados", opcaoD: "Apenas planeja ter", respostaCorreta: "B" },
+        { enunciado: "A energia solar e considerada:", opcaoA: "Esgotavel", opcaoB: "Inesgotavel (Renovavel)", opcaoC: "Poluente", opcaoD: "Cara demais para satelites", respostaCorreta: "B" },
+        { enunciado: "O que e 'Off-grid' na energia solar?", opcaoA: "Sistema conectado a rede publica", opcaoB: "Sistema isolado com baterias", opcaoC: "Sistema sem paineis", opcaoD: "Sistema desligado", respostaCorreta: "B" },
+        { enunciado: "Qual a atitude correta ao ver um fio caido na rua?", opcaoA: "Pegar nele", opcaoB: "Tirar com um pedaco de pau", opcaoC: "Isolar a area e ligar para a emergencia/concessionaria", opcaoD: "Pular corda", respostaCorreta: "C" }
+    ];
+
+    let shuffleData = [];
+    let currentIdx = 0;
+    let score = 0;
+
+    function iniciarJogo() {
+        shuffleData = [...bancoOriginal].sort(() => Math.random() - 0.5).slice(0, 10);
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+        renderQuestion();
+    }
+
+    function renderQuestion() {
+        const p = shuffleData[currentIdx];
+        document.getElementById('progress').innerText = `PERGUNTA ${currentIdx + 1} DE 10`;
+        document.getElementById('enunciado').innerText = p.enunciado;
+        document.getElementById('btnA').innerText = "[A] " + p.opcaoA;
+        document.getElementById('btnB').innerText = "[B] " + p.opcaoB;
+        document.getElementById('btnC').innerText = "[C] " + p.opcaoC;
+        document.getElementById('btnD').innerText = "[D] " + p.opcaoD;
+        document.getElementById('status').innerText = "";
+        
+        const btns = document.querySelectorAll('.options-grid button');
+        btns.forEach(b => {
+            b.classList.remove('correct-ans', 'wrong-ans');
+            b.disabled = false;
+        });
+    }
+
+    function verificarResposta(choice) {
+        const correct = shuffleData[currentIdx].respostaCorreta;
+        const statusDiv = document.getElementById('status');
+        const btns = document.querySelectorAll('.options-grid button');
+        
+        btns.forEach(b => b.disabled = true);
+
+        if (choice === correct) {
+            score++;
+            document.getElementById('btn' + choice).classList.add('correct-ans');
+            statusDiv.innerText = ">> CORRETO! <<";
+            statusDiv.style.color = "var(--correct)";
+        } else {
+            document.getElementById('btn' + choice).classList.add('wrong-ans');
+            document.getElementById('btn' + correct).classList.add('correct-ans');
+            statusDiv.innerText = ">> ERRADO! A resposta certa era: " + correct;
+            statusDiv.style.color = "var(--wrong)";
+        }
+
+        setTimeout(() => {
+            currentIdx++;
+            if (currentIdx < 10) {
+                renderQuestion();
+            } else {
+                showSaveScreen();
+            }
+        }, 1500);
+    }
+
+    function showSaveScreen() {
+        document.getElementById('game-screen').classList.add('hidden');
+        document.getElementById('save-screen').classList.remove('hidden');
+        
+        let classificacao = getClassificacao(score);
+        document.getElementById('final-score-info').innerHTML = `Pontuação: ${score}/10 <br> Classificação: ${classificacao}`;
+    }
+
+    function getClassificacao(s) {
+        if (s <= 3) return "SEM ENERGIA (Precisa melhorar)";
+        if (s <= 6) return "ENERGIA (Na media)";
+        return "MUITA ENERGIA (Excelente!)";
+    }
+
+    function salvarNoRanking() {
+        const name = document.getElementById('playerName').value || "Anônimo";
+        const data = new Date().toLocaleString('pt-BR');
+        const nivel = getClassificacao(score);
+
+        const novoRegistro = { data, name, score, nivel };
+        
+        // Pegar ranking atual do LocalStorage
+        let ranking = JSON.parse(localStorage.getItem('ranking_energia') || "[]");
+        ranking.push(novoRegistro);
+        
+        // Ordenar por maior pontuação
+        ranking.sort((a, b) => b.score - a.score);
+        
+        // Salvar apenas os top 100
+        ranking = ranking.slice(0, 100);
+        localStorage.setItem('ranking_energia', JSON.stringify(ranking));
+
+        showRanking();
+    }
+
+    function showRanking() {
+        document.getElementById('save-screen').classList.add('hidden');
+        document.getElementById('ranking-screen').classList.remove('hidden');
+        
+        const ranking = JSON.parse(localStorage.getItem('ranking_energia') || "[]");
+        const tbody = document.getElementById('rankingBody');
+        tbody.innerHTML = "";
+
+        ranking.forEach(item => {
+            const row = `<tr>
+                <td>${item.data}</td>
+                <td>${item.name}</td>
+                <td>${item.score}/10</td>
+                <td>${item.nivel}</td>
+            </tr>`;
+            tbody.innerHTML += row;
+        });
+    }
+</script>
+
+</body>
+</html>
